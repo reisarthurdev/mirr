@@ -777,6 +777,10 @@ private fun Section(title: String?, content: @Composable ColumnScope.() -> Unit)
     }
 }
 
+/** Botões das Configurações: largura toda e mais altos que o padrão (40 dp). */
+private val SETTINGS_BTN_H = 52.dp
+private val BigButton = Modifier.fillMaxWidth().height(SETTINGS_BTN_H)
+
 @Composable
 fun SettingsScreen(nav: NavController) {
     val ctx = LocalContext.current
@@ -819,10 +823,10 @@ fun SettingsScreen(nav: NavController) {
         ) {
             Section("Aparência") {
                 val labels = listOf("Sistema", "Claro", "Escuro")
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(SETTINGS_BTN_H)) {
                     labels.forEachIndexed { i, l ->
                         SegmentedButton(ThemeState.mode == i, { ThemeState.change { ThemeState.mode = i }; prefs.themeMode = i },
-                            SegmentedButtonDefaults.itemShape(i, labels.size)) { Text(l) }
+                            SegmentedButtonDefaults.itemShape(i, labels.size), Modifier.fillMaxHeight()) { Text(l) }
                     }
                 }
                 if (Build.VERSION.SDK_INT >= 31) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -834,11 +838,11 @@ fun SettingsScreen(nav: NavController) {
             Section("Armazenamento") {
                 OutlinedTextField(path, {}, Modifier.fillMaxWidth(), readOnly = true,
                     label = { Text("Pasta de downloads") })
-                Button(pickFolder) { Text("Selecionar pasta") }
-                if (!access) Button({
+                Button(pickFolder, BigButton) { Text("Selecionar pasta") }
+                if (!access) Button(onClick = {
                     if (Build.VERSION.SDK_INT >= 30) ctx.startActivity(allFilesAccessIntent(ctx))
                     else say("Conceda a permissão de armazenamento nas configurações do Android")
-                }) { Text("Conceder acesso a todos os arquivos") }
+                }, modifier = BigButton) { Text("Conceder acesso a todos os arquivos") }
                 if (access) Text(if (used >= 0) "Espaço usado nessa pasta: ${formatSize(used)}" else "Calculando espaço usado…",
                     style = MaterialTheme.typography.bodySmall)
             }
@@ -858,8 +862,8 @@ fun SettingsScreen(nav: NavController) {
                 OutlinedTextField(cookies, { cookies = it }, Modifier.fillMaxWidth(), minLines = 4, maxLines = 10,
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                     label = { Text("Cookies (login)") })
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button({
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(modifier = Modifier.weight(1f).height(SETTINGS_BTN_H), onClick = {
                         val text = cookies
                         scope.launch(Dispatchers.IO) {
                             val msg = CookieStore.replaceAll(ctx, text)
@@ -871,7 +875,7 @@ fun SettingsScreen(nav: NavController) {
                     OutlinedButton({
                         cookies = ""
                         scope.launch(Dispatchers.IO) { CookieStore.replaceAll(ctx, ""); say("Cookies removidos") }
-                    }, enabled = cookies.isNotEmpty()) { Text("Limpar") }
+                    }, Modifier.weight(1f).height(SETTINGS_BTN_H), enabled = cookies.isNotEmpty()) { Text("Limpar") }
                 }
             }
 
@@ -879,7 +883,7 @@ fun SettingsScreen(nav: NavController) {
                 Button({
                     say("Atualizando yt-dlp…")
                     scope.launch(Dispatchers.IO) { say(runCatching { Engine.updateNow(ctx) }.getOrElse { "Erro: ${it.message}" }) }
-                }) { Text("Atualizar yt-dlp") }
+                }, BigButton) { Text("Atualizar yt-dlp") }
             }
             Spacer(Modifier.height(24.dp))
         }
