@@ -51,8 +51,12 @@ android {
     kotlinOptions { jvmTarget = "17" }
     packaging {
         jniLibs { useLegacyPackaging = true }   // necessário para o python/ffmpeg embutidos
-        resources { excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/*.version", "DebugProbesKt.bin") }
+        // metadados que só servem para reflexão do Kotlin / ferramentas de build (o app não usa)
+        resources { excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/*.version", "DebugProbesKt.bin",
+            "/META-INF/*.kotlin_module", "/kotlin/**") }
     }
+    // bloco com a lista de dependências que o Android Studio grava no APK (só serve para a Play Store)
+    dependenciesInfo { includeInApk = false; includeInBundle = false }
 }
 
 dependencies {

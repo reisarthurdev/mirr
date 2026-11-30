@@ -89,7 +89,6 @@ abstract class AppDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun upsert(p: Profile): Long
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun upsertPosts(l: List<Post>)
     @Query("SELECT * FROM posts WHERE profileId = :id ORDER BY timestamp DESC") abstract fun posts(id: Long): Flow<List<Post>>
-    @Query("SELECT * FROM posts WHERE `key` = :k") abstract fun post(k: String): Flow<Post?>
     @Query("SELECT `key` FROM posts WHERE profileId = :id") abstract suspend fun keys(id: Long): List<String>
     @Query("SELECT * FROM posts WHERE profileId = :id") abstract suspend fun postsOnce(id: Long): List<Post>
     @Query("UPDATE posts SET mediaPath = :path WHERE `key` = :k") abstract suspend fun setMedia(k: String, path: String)

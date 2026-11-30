@@ -118,12 +118,8 @@ fun rememberPlayer(loop: Boolean, audioFocus: Boolean = true): ExoPlayer {
     return player
 }
 
-private fun ExoPlayer.load(path: String) {
-    setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path)))); prepare(); play()
-}
-
-internal fun inflatePlayer(c: Context, withControls: Boolean): PlayerView =
-    LayoutInflater.from(c).inflate(if (withControls) R.layout.player_texture_controls else R.layout.player_texture, null) as PlayerView
+internal fun inflatePlayer(c: Context): PlayerView =
+    LayoutInflater.from(c).inflate(R.layout.player_texture, null) as PlayerView
 
 // ───────────────────────── Menu ⋮ (Sobre / Excluir) ─────────────────────────
 
@@ -167,13 +163,11 @@ fun PostScreen(key: String, nav: NavController) {
     val dao = remember { Db.get(ctx).dao() }
     val scope = rememberCoroutineScope()
     val pid = remember(key) { key.substringBefore(':').toLong() }
-    val post by remember(key) { dao.post(key) }.collectAsState(null)
     // mesmos dados em cache da tela do perfil: o feed abre já com a lista pronta
     val posts by remember(pid) { ProfileData.posts(ctx, pid) }.collectAsState()
     val profile by remember(pid) { ProfileData.profile(ctx, pid) }.collectAsState()
     val prof = profile
     val list = posts
-    var seen by remember { mutableStateOf(false) }
 
     val delete: (Post) -> Unit = { p ->
         scope.launch(Dispatchers.IO) { p.deleteFiles(); dao.deletePost(p.key); dao.recount(p.profileId) }
@@ -181,94 +175,8 @@ fun PostScreen(key: String, nav: NavController) {
 
     if (prof == null || list == null) { Box(Modifier.fillMaxSize().background(Color.Black)); return }
 
-    when (prof.platform) {
-        "tiktok", "instagram" -> {
-            LaunchedEffect(list.isEmpty()) { if (list.isEmpty()) nav.popBackStack() }
-            if (list.isNotEmpty()) FeedPager(prof, list, key, nav, delete)
-        }
-        else -> {
-            LaunchedEffect(post) { if (post != null) seen = true else if (seen) nav.popBackStack() }
-            val p = post ?: return
-            if (prof.platform == "youtube") YouTubeWatch(prof, p, nav, delete) else LaunchedEffect(Unit) { nav.popBackStack() }
-        }
-    }
-}
-
-// ───────────────────────── YouTube ─────────────────────────
-
-@Composable
-fun YouTubeWatch(profile: Profile, post: Post, nav: NavController, onDelete: (Post) -> Unit) {
-    WhiteStatusBarIcons()
-    val act = LocalContext.current.findActivity()
-    val view = LocalView.current
-    val player = rememberPlayer(loop = false)
-    var fs by rememberSaveable { mutableStateOf(false) }
-    var expanded by remember { mutableStateOf(false) }
-    var playerView by remember { mutableStateOf<PlayerView?>(null) }
-    // proporção real (Shorts são verticais); sem dimensões salvas, 16:9
-    val ratio = remember(post.key) {
-        val w = post.width ?: 0; val h = post.height ?: 0
-        if (w > 0 && h > 0) (w.toFloat() / h).coerceIn(9f / 16f, 21f / 9f) else 16f / 9f
-    }
-    LaunchedEffect(post.mediaPath) { player.load(post.mediaPath) }
-
-    // Sair da tela cheia pelo voltar "aperta" o botão do player, para o ícone dele acompanhar o estado
-    BackHandler(fs) {
-        playerView?.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_fullscreen)?.performClick() ?: run { fs = false }
-    }
-    // Tela cheia: paisagem para vídeo horizontal, retrato para vertical, sem barras do sistema
-    DisposableEffect(fs) {
-        val c = act?.let { WindowCompat.getInsetsController(it.window, view) }
-        if (fs) {
-            act?.requestedOrientation = if (ratio >= 1f) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            c?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            c?.hide(WindowInsetsCompat.Type.systemBars())
-        }
-        onDispose {
-            act?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            c?.show(WindowInsetsCompat.Type.systemBars())
-        }
-    }
-
-    // Uma estrutura só para normal e tela cheia: o mesmo PlayerView continua na tela ao alternar
-    // (antes eram dois players diferentes: a imagem sumia e o vídeo piscava a cada troca).
-    BoxWithConstraints(Modifier.fillMaxSize().background(if (fs) Color.Black else MaterialTheme.colorScheme.background)) {
-        val playerH = if (fs) maxHeight else minOf(maxWidth / ratio, maxHeight * 0.6f)
-        Column(Modifier.fillMaxSize().then(if (fs) Modifier else Modifier.swipeToBack { nav.popBackStack() })) {
-            Box(Modifier.fillMaxWidth().background(Color.Black).then(if (fs) Modifier else Modifier.statusBarsPadding())) {
-                AndroidView(
-                    { c -> inflatePlayer(c, true).apply { setFullscreenButtonClickListener { fs = it }; playerView = this } },
-                    Modifier.fillMaxWidth().height(playerH),
-                    update = { it.player = player },
-                    onRelease = { it.player = null; playerView = null }
-                )
-                if (!fs) {
-                    IconButton({ nav.popBackStack() }, Modifier.align(Alignment.TopStart)) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar", tint = Color.White)
-                    }
-                    PostMenu(profile, post, Color.White, Modifier.align(Alignment.TopEnd), onDelete)
-                }
-            }
-            if (!fs) Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(12.dp)) {
-                Text(post.title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text(listOfNotNull(post.views?.let { "${it.compact()} visualizações" }, post.timestamp.date()).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp))
-                Row(Modifier.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(profile.avatarPath, 40); Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(profile.displayName, fontWeight = FontWeight.Medium)
-                        profile.followers?.let { Text("${it.compact()} inscritos", style = MaterialTheme.typography.bodySmall) }
-                    }
-                }
-                if (post.description.isNotBlank()) Card(
-                    Modifier.fillMaxWidth().clickable { expanded = !expanded },
-                    colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHigh)
-                ) {
-                    Text(post.description, Modifier.padding(12.dp), maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-    }
+    // YouTube abre no player do próprio canal (YouTubeHost); aqui só TikTok e Instagram
+    val supported = prof.platform == "tiktok" || prof.platform == "instagram"
+    LaunchedEffect(list.isEmpty(), supported) { if (list.isEmpty() || !supported) nav.popBackStack() }
+    if (supported && list.isNotEmpty()) FeedPager(prof, list, key, nav, delete)
 }

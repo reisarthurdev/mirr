@@ -182,7 +182,7 @@ private fun FeedPage(
                 if (!frameOnScreen) AsyncImage(thumbOf(post), null, Modifier.fillMaxSize(), contentScale = TikTokScale)
                 // A view existe desde que a página entra na tela; o player é só conectado/desconectado.
                 AndroidView(
-                    { c -> inflatePlayer(c, false) }, Modifier.fillMaxSize(),
+                    { c -> inflatePlayer(c) }, Modifier.fillMaxSize(),
                     update = { v ->
                         v.resizeMode = if (fill) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
                         // proporção definida já na criação: sem ela a área do vídeo é redimensionada quando o
@@ -455,7 +455,7 @@ private fun SlideVideo(path: String, playing: Boolean, modifier: Modifier) {
     LaunchedEffect(path) { player.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path)))); player.prepare() }
     LaunchedEffect(playing) { if (playing) player.play() else player.pause() }
     Box(Modifier.fillMaxSize()) {
-        AndroidView({ c -> inflatePlayer(c, false).also { it.player = player } }, Modifier.fillMaxSize(), onRelease = { it.player = null })
+        AndroidView({ c -> inflatePlayer(c).also { it.player = player } }, Modifier.fillMaxSize(), onRelease = { it.player = null })
         Box(modifier)
     }
 }

@@ -406,7 +406,7 @@ fun YouTubeHost(profile: Profile, posts: List<Post>, onDelete: (Post) -> Unit) {
                 .background(Color.Black)
         ) {
             AndroidView(
-                { c -> inflatePlayer(c, false) }, Modifier.fillMaxSize(),
+                { c -> inflatePlayer(c) }, Modifier.fillMaxSize(),
                 update = { v ->
                     if (v.player !== player) {
                         v.player = player
