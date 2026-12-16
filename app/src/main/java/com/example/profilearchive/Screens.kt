@@ -82,6 +82,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
@@ -472,7 +473,7 @@ fun ProfileCard(
                 }
                 Box {
                     IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "Mais opções") }
-                    DropdownMenu(menu, { menu = false }) {
+                    AppMenu(menu, { menu = false }) {
                         DropdownMenuItem({ Text("Sobre") }, { menu = false; about = true })
                         // reverificar = compara o perfil online com o que está no aparelho e baixa o que faltar
                         DropdownMenuItem({ Text("Reverificar perfil") }, { menu = false; onRecheck() }, enabled = work == null)
@@ -580,7 +581,7 @@ fun ProfileScreen(id: Long, nav: NavController, saved: SavedStateHandle) {
                     if (work != null) IconButton({ p?.let { wm.cancelUniqueWork(workName(it.url)) } }) { Icon(Icons.Default.Close, "Cancelar") }
                     Box {
                         IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "Mais") }
-                        DropdownMenu(menu, { menu = false }) {
+                        AppMenu(menu, { menu = false }) {
                             DropdownMenuItem({ Text("Sobre") }, { menu = false; aboutProfile = true })
                             DropdownMenuItem({ Text("Reverificar perfil") }, { menu = false; p?.let { enqueueDownload(ctx, it.url) } }, enabled = work == null)
                             DropdownMenuItem({ Text("Excluir todas as mídias") }, { menu = false; clearAll = true })
@@ -636,10 +637,7 @@ fun ProfileScreen(id: Long, nav: NavController, saved: SavedStateHandle) {
             icon = { Icon(Icons.Default.Delete, null) },
             title = { Text("Excluir todas as mídias?") },
             text = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Permitir baixar de novo na próxima atualização", Modifier.weight(1f))
-                    Switch(redo, { redo = it })
-                }
+                SwitchRow("Permitir baixar de novo na próxima atualização", redo) { redo = it }
             },
             confirmButton = { TextButton({ scope.launch { clearMedia(dao, p, redo) }; clearAll = false }) { Text("Excluir") } },
             dismissButton = { TextButton({ clearAll = false }) { Text("Cancelar") } }
@@ -781,6 +779,9 @@ private fun Section(title: String?, content: @Composable ColumnScope.() -> Unit)
 private val SETTINGS_BTN_H = 52.dp
 private val BigButton = Modifier.fillMaxWidth().height(SETTINGS_BTN_H)
 
+/** Tempo para a animação do botão/interruptor aparecer antes do fade de troca de tema cobrir a tela. */
+private const val THEME_DELAY = 280L
+
 @Composable
 fun SettingsScreen(nav: NavController) {
     val ctx = LocalContext.current
@@ -823,23 +824,30 @@ fun SettingsScreen(nav: NavController) {
         ) {
             Section("Aparência") {
                 val labels = listOf("Sistema", "Claro", "Escuro")
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(SETTINGS_BTN_H)) {
+                // estado visual separado: o botão/interruptor anima primeiro e o tema troca logo depois
+                var mode by remember { mutableIntStateOf(ThemeState.mode) }
+                var dynamic by remember { mutableStateOf(ThemeState.dynamic) }
+                ButtonGroup(Modifier.fillMaxWidth(), labels.size, SETTINGS_BTN_H) {
                     labels.forEachIndexed { i, l ->
-                        SegmentedButton(ThemeState.mode == i, { ThemeState.change { ThemeState.mode = i }; prefs.themeMode = i },
-                            SegmentedButtonDefaults.itemShape(i, labels.size), Modifier.fillMaxHeight()) { Text(l) }
+                        GroupButton({
+                            if (mode != i) {
+                                mode = i; prefs.themeMode = i
+                                scope.launch { delay(THEME_DELAY); ThemeState.change { ThemeState.mode = i } }
+                            }
+                        }, i, BtnStyle.Tonal, selected = mode == i) { Text(l) }
                     }
                 }
-                if (Build.VERSION.SDK_INT >= 31) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Cores dinâmicas (Material You)", Modifier.weight(1f))
-                    Switch(ThemeState.dynamic, { v -> ThemeState.change { ThemeState.dynamic = v }; prefs.dynamic = v })
+                if (Build.VERSION.SDK_INT >= 31) SwitchRow("Cores dinâmicas (Material You)", dynamic) { v ->
+                    dynamic = v; prefs.dynamic = v
+                    scope.launch { delay(THEME_DELAY); ThemeState.change { ThemeState.dynamic = v } }
                 }
             }
 
             Section("Armazenamento") {
                 OutlinedTextField(path, {}, Modifier.fillMaxWidth(), readOnly = true,
                     label = { Text("Pasta de downloads") })
-                Button(pickFolder, BigButton) { Text("Selecionar pasta") }
-                if (!access) Button(onClick = {
+                ExpressiveButton(pickFolder, BigButton) { Text("Selecionar pasta") }
+                if (!access) ExpressiveButton(onClick = {
                     if (Build.VERSION.SDK_INT >= 30) ctx.startActivity(allFilesAccessIntent(ctx))
                     else say("Conceda a permissão de armazenamento nas configurações do Android")
                 }, modifier = BigButton) { Text("Conceder acesso a todos os arquivos") }
@@ -848,10 +856,7 @@ fun SettingsScreen(nav: NavController) {
             }
 
             Section("Downloads") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Baixar somente no Wi‑Fi", Modifier.weight(1f))
-                    Switch(wifi, { wifi = it; prefs.wifiOnly = it })
-                }
+                SwitchRow("Baixar somente no Wi‑Fi", wifi) { wifi = it; prefs.wifiOnly = it }
                 Text("Downloads simultâneos", style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     (1..MAX_PARALLEL).forEach { n -> FilterChip(parallel == n, { parallel = n; prefs.parallel = n }, { Text("$n") }) }
@@ -862,8 +867,9 @@ fun SettingsScreen(nav: NavController) {
                 OutlinedTextField(cookies, { cookies = it }, Modifier.fillMaxWidth(), minLines = 4, maxLines = 10,
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                     label = { Text("Cookies (login)") })
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(modifier = Modifier.weight(1f).height(SETTINGS_BTN_H), onClick = {
+                // grupo conectado: os dois encostados no meio
+                ButtonGroup(Modifier.fillMaxWidth(), 2, SETTINGS_BTN_H) {
+                    GroupButton(index = 0, onClick = {
                         val text = cookies
                         scope.launch(Dispatchers.IO) {
                             val msg = CookieStore.replaceAll(ctx, text)
@@ -872,15 +878,15 @@ fun SettingsScreen(nav: NavController) {
                         }
                     }) { Text("Salvar") }
                     // Limpar apaga de verdade: antes só esvaziava o campo e os cookies continuavam salvos até apertar Salvar
-                    OutlinedButton({
+                    GroupButton({
                         cookies = ""
                         scope.launch(Dispatchers.IO) { CookieStore.replaceAll(ctx, ""); say("Cookies removidos") }
-                    }, Modifier.weight(1f).height(SETTINGS_BTN_H), enabled = cookies.isNotEmpty()) { Text("Limpar") }
+                    }, 1, BtnStyle.Tonal, enabled = cookies.isNotEmpty()) { Text("Limpar") }
                 }
             }
 
             Section("Motor de download") {
-                Button({
+                ExpressiveButton({
                     say("Atualizando yt-dlp…")
                     scope.launch(Dispatchers.IO) { say(runCatching { Engine.updateNow(ctx) }.getOrElse { "Erro: ${it.message}" }) }
                 }, BigButton) { Text("Atualizar yt-dlp") }

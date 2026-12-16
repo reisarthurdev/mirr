@@ -130,7 +130,7 @@ fun PostMenu(profile: Profile, post: Post, tint: Color, modifier: Modifier = Mod
     var confirm by remember { mutableStateOf(false) }
     Box(modifier) {
         IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "Mais opções", tint = tint) }
-        DropdownMenu(menu, { menu = false }) {
+        AppMenu(menu, { menu = false }) {
             DropdownMenuItem({ Text("Sobre") }, { menu = false; about = true }, leadingIcon = { Icon(Icons.Default.Info, null) })
             DropdownMenuItem({ Text("Excluir") }, { menu = false; confirm = true }, leadingIcon = { Icon(Icons.Default.Delete, null) })
         }
