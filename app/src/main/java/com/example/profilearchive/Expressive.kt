@@ -214,11 +214,15 @@ fun SlidingSelector(
         }
         // pílula deslizante com a MESMA forma do segmento embaixo (canto de fora redondo, de dentro 8 dp):
         // pílula redonda em cima de segmento quadradinho deixava as pontas do fundo aparecendo.
-        // posição presa entre a primeira e a última opção: o quique da mola não sai da caixa.
         val at = pos.coerceIn(0f, (n - 1).toFloat())
         val startR = lerpDp(full, 8.dp, at.coerceIn(0f, 1f))
         val endR = lerpDp(8.dp, full, (at - (n - 2)).coerceIn(0f, 1f))
-        Box(Modifier.offset(x = (segW + gap) * at).width(segW).fillMaxHeight()
+        // nas pontas (Sistema/Escuro) o quique não pode passar da borda: a pílula "amassa" contra a parede
+        // e volta, com o mesmo juice da opção do meio
+        val over = kotlin.math.abs(pos - at)
+        val w = segW * (1f - (over * 2.5f).coerceAtMost(.3f))
+        val x = (segW + gap) * at + if (pos > at) segW - w else 0.dp
+        Box(Modifier.offset(x = x).width(w).fillMaxHeight()
             .background(c.primary, corners(startR, endR)))
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
             labels.forEachIndexed { i, l ->
