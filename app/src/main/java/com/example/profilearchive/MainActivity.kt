@@ -39,8 +39,8 @@ object ThemeState {
     /** Foto da tela tirada logo antes de trocar o tema: fica por cima e some em fade. */
     var snapshot by mutableStateOf<android.graphics.Bitmap?>(null)
     internal var window: java.lang.ref.WeakReference<android.view.Window>? = null
-    /** Áreas (pílulas, coordenadas da raiz) que ficam fora da foto: o controle tocado anima sozinho, sem fade. */
-    var holes: List<androidx.compose.ui.geometry.Rect> = emptyList()
+    /** Áreas (formas exatas, coordenadas da raiz) que ficam fora da foto: o controle tocado anima sozinho, sem fade. */
+    var holes: List<androidx.compose.ui.geometry.RoundRect> = emptyList()
 
     /**
      * Troca de tema sem cada componente mudar de cor no seu próprio ritmo (botões, switches e cards
@@ -48,7 +48,7 @@ object ThemeState {
      * troca inteiro por baixo e a imagem some em fade. Tudo muda junto.
      * A foto é do que está na tela (PixelCopy); sem ela, troca direto.
      */
-    fun change(keep: List<androidx.compose.ui.geometry.Rect> = emptyList(), apply: () -> Unit) {
+    fun change(keep: List<androidx.compose.ui.geometry.RoundRect> = emptyList(), apply: () -> Unit) {
         holes = keep
         val w = window?.get()
         val v = w?.decorView
@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
                                 if (holes.isEmpty()) drawContent()
                                 else {
                                     val path = androidx.compose.ui.graphics.Path().apply {
-                                        holes.forEach { addRoundRect(androidx.compose.ui.geometry.RoundRect(it, androidx.compose.ui.geometry.CornerRadius(it.height / 2))) }
+                                        holes.forEach { addRoundRect(it) }
                                     }
                                     clipPath(path, androidx.compose.ui.graphics.ClipOp.Difference) { this@drawWithContent.drawContent() }
                                 }

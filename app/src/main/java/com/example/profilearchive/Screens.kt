@@ -826,17 +826,17 @@ fun SettingsScreen(nav: NavController) {
                 var mode by remember { mutableIntStateOf(ThemeState.mode) }
                 var dynamic by remember { mutableStateOf(ThemeState.dynamic) }
                 // os controles ficam fora da foto do fade (ThemeState.holes): deslizam igual ao do Wi‑Fi
-                val selBounds = remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-                val swBounds = remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+                val selBounds = remember { mutableStateOf(emptyList<androidx.compose.ui.geometry.RoundRect>()) }
+                val swBounds = remember { mutableStateOf(emptyList<androidx.compose.ui.geometry.RoundRect>()) }
                 SlidingSelector(labels, mode, height = SETTINGS_BTN_H, bounds = selBounds) { i ->
                     if (mode != i) {
                         mode = i; prefs.themeMode = i
-                        ThemeState.change(listOf(selBounds.value)) { ThemeState.mode = i }
+                        ThemeState.change(selBounds.value) { ThemeState.mode = i }
                     }
                 }
                 if (Build.VERSION.SDK_INT >= 31) SwitchRow("Cores dinâmicas", dynamic, switchBounds = swBounds) { v ->
                     dynamic = v; prefs.dynamic = v
-                    ThemeState.change(listOf(swBounds.value)) { ThemeState.dynamic = v }
+                    ThemeState.change(swBounds.value) { ThemeState.dynamic = v }
                 }
             }
 

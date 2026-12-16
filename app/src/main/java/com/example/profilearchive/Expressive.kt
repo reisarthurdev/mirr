@@ -44,7 +44,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.MutableState
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -192,16 +193,29 @@ fun ButtonGroupScope.GroupButton(
 @Composable
 fun SlidingSelector(
     labels: List<String>, selected: Int, modifier: Modifier = Modifier, height: Dp = 52.dp,
-    bounds: MutableState<Rect>? = null, onSelect: (Int) -> Unit,
+    bounds: MutableState<List<RoundRect>>? = null, onSelect: (Int) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     val n = labels.size
     val gap = 2.dp
     val full = height / 2
     val pos by animateFloatAsState(selected.toFloat(), spring(dampingRatio = 0.7f, stiffness = 500f), label = "pos")
+    val density = LocalDensity.current
     BoxWithConstraints(
         modifier.fillMaxWidth().height(height)
-            .then(if (bounds == null) Modifier else Modifier.onGloballyPositioned { bounds.value = it.boundsInRoot() })
+            // só os segmentos (com os cantos certos), não os espacinhos entre eles: o espacinho é o fundo
+            // do card e tem que fazer o fade junto com o resto da tela
+            .then(if (bounds == null) Modifier else Modifier.onGloballyPositioned { lc ->
+                val r = lc.boundsInRoot()
+                val g = with(density) { gap.toPx() }; val sw = (r.width - g * (n - 1)) / n
+                val fullR = CornerRadius(r.height / 2); val innerR = CornerRadius(with(density) { 8.dp.toPx() })
+                bounds.value = List(n) { i ->
+                    val l = r.left + i * (sw + g)
+                    val s = if (i == 0) fullR else innerR
+                    val e = if (i == n - 1) fullR else innerR
+                    RoundRect(l, r.top, l + sw, r.bottom, s, e, e, s)
+                }
+            })
     ) {
         val segW = (maxWidth - gap * (n - 1)) / n
         val sources = remember(n) { List(n) { MutableInteractionSource() } }
@@ -273,7 +287,7 @@ fun ExpressiveSwitch(checked: Boolean, src: MutableInteractionSource, modifier: 
 @Composable
 fun SwitchRow(
     text: String, checked: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true,
-    switchBounds: MutableState<Rect>? = null, onChange: (Boolean) -> Unit,
+    switchBounds: MutableState<List<RoundRect>>? = null, onChange: (Boolean) -> Unit,
 ) {
     val src = remember { MutableInteractionSource() }
     Row(
@@ -284,7 +298,7 @@ fun SwitchRow(
     ) {
         Text(text, Modifier.weight(1f).padding(end = 12.dp))
         ExpressiveSwitch(checked, src, enabled = enabled,
-            modifier = if (switchBounds == null) Modifier else Modifier.onGloballyPositioned { switchBounds.value = it.boundsInRoot() })
+            modifier = if (switchBounds == null) Modifier else Modifier.onGloballyPositioned { val r = it.boundsInRoot(); switchBounds.value = listOf(RoundRect(r, CornerRadius(r.height / 2))) })
     }
 }
 
