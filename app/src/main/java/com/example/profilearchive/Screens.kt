@@ -825,19 +825,18 @@ fun SettingsScreen(nav: NavController) {
                 // estado visual separado: o botão/interruptor anima por baixo do fade da troca de tema
                 var mode by remember { mutableIntStateOf(ThemeState.mode) }
                 var dynamic by remember { mutableStateOf(ThemeState.dynamic) }
-                ButtonGroup(Modifier.fillMaxWidth(), labels.size, SETTINGS_BTN_H) {
-                    labels.forEachIndexed { i, l ->
-                        GroupButton({
-                            if (mode != i) {
-                                mode = i; prefs.themeMode = i
-                                ThemeState.change { ThemeState.mode = i }
-                            }
-                        }, i, BtnStyle.Tonal, selected = mode == i) { Text(l) }
+                // os controles ficam fora da foto do fade (ThemeState.holes): deslizam igual ao do Wi‑Fi
+                val selBounds = remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+                val swBounds = remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+                SlidingSelector(labels, mode, height = SETTINGS_BTN_H, bounds = selBounds) { i ->
+                    if (mode != i) {
+                        mode = i; prefs.themeMode = i
+                        ThemeState.change(listOf(selBounds.value)) { ThemeState.mode = i }
                     }
                 }
-                if (Build.VERSION.SDK_INT >= 31) SwitchRow("Cores dinâmicas", dynamic) { v ->
+                if (Build.VERSION.SDK_INT >= 31) SwitchRow("Cores dinâmicas", dynamic, switchBounds = swBounds) { v ->
                     dynamic = v; prefs.dynamic = v
-                    ThemeState.change { ThemeState.dynamic = v }
+                    ThemeState.change(listOf(swBounds.value)) { ThemeState.dynamic = v }
                 }
             }
 

@@ -43,6 +43,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.MutableState
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -178,6 +186,55 @@ fun ButtonGroupScope.GroupButton(
 }
 
 /**
+ * Seletor de opções conectadas com uma pílula que DESLIZA até a opção escolhida (com quique), em vez de
+ * cada botão trocar de cor em fade. A cor do texto acompanha a posição da pílula.
+ */
+@Composable
+fun SlidingSelector(
+    labels: List<String>, selected: Int, modifier: Modifier = Modifier, height: Dp = 52.dp,
+    bounds: MutableState<Rect>? = null, onSelect: (Int) -> Unit,
+) {
+    val c = MaterialTheme.colorScheme
+    val n = labels.size
+    val gap = 2.dp
+    val full = height / 2
+    val pos by animateFloatAsState(selected.toFloat(), spring(dampingRatio = 0.7f, stiffness = 500f), label = "pos")
+    BoxWithConstraints(
+        modifier.fillMaxWidth().height(height)
+            .then(if (bounds == null) Modifier else Modifier.onGloballyPositioned { bounds.value = it.boundsInRoot() })
+    ) {
+        val segW = (maxWidth - gap * (n - 1)) / n
+        val sources = remember(n) { List(n) { MutableInteractionSource() } }
+        // fundo: segmentos encostados (cantos internos pequenos; o apertado afina os cantos)
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            for (i in 0 until n) {
+                val pressed by sources[i].pressedAtLeast()
+                val inner by animateDpAsState(if (pressed) 4.dp else 8.dp, bouncy(), label = "in")
+                val outer by animateDpAsState(if (pressed) 12.dp else full, bouncy(), label = "out")
+                Box(Modifier.weight(1f).fillMaxHeight()
+                    .background(c.secondaryContainer, corners(if (i == 0) outer else inner, if (i == n - 1) outer else inner)))
+            }
+        }
+        // pílula deslizante; estica um pouco no meio do caminho
+        val travel = kotlin.math.abs(pos - pos.roundToIntSafe())
+        Box(Modifier.offset(x = (segW + gap) * pos).width(segW).fillMaxHeight()
+            .graphicsLayer { scaleX = 1f + travel * .25f }
+            .background(c.primary, CircleShape))
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            labels.forEachIndexed { i, l ->
+                val k = (1f - kotlin.math.abs(pos - i)).coerceIn(0f, 1f)
+                Box(Modifier.weight(1f).fillMaxHeight().clickable(sources[i], null, role = Role.RadioButton) { onSelect(i) },
+                    contentAlignment = Alignment.Center) {
+                    Text(l, style = MaterialTheme.typography.labelLarge, color = lerp(c.onSecondaryContainer, c.onPrimary, k))
+                }
+            }
+        }
+    }
+}
+
+private fun Float.roundToIntSafe(): Float = kotlin.math.round(this)
+
+/**
  * Interruptor Expressive: o botão desliza com mola (passa um pouco e volta), a cor acompanha o
  * deslizamento em vez de fazer fade separado, e mostra ✓ ligado / ✕ desligado.
  */
@@ -210,7 +267,10 @@ fun ExpressiveSwitch(checked: Boolean, src: MutableInteractionSource, modifier: 
 
 /** Linha com texto + interruptor: tocar em qualquer parte da linha (inclusive no texto) liga/desliga. */
 @Composable
-fun SwitchRow(text: String, checked: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+fun SwitchRow(
+    text: String, checked: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true,
+    switchBounds: MutableState<Rect>? = null, onChange: (Boolean) -> Unit,
+) {
     val src = remember { MutableInteractionSource() }
     Row(
         modifier.fillMaxWidth()
@@ -219,7 +279,8 @@ fun SwitchRow(text: String, checked: Boolean, modifier: Modifier = Modifier, ena
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, Modifier.weight(1f).padding(end = 12.dp))
-        ExpressiveSwitch(checked, src, enabled = enabled)
+        ExpressiveSwitch(checked, src, enabled = enabled,
+            modifier = if (switchBounds == null) Modifier else Modifier.onGloballyPositioned { switchBounds.value = it.boundsInRoot() })
     }
 }
 

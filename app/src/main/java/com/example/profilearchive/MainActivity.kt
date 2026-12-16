@@ -24,6 +24,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import coil.Coil
@@ -37,6 +39,8 @@ object ThemeState {
     /** Foto da tela tirada logo antes de trocar o tema: fica por cima e some em fade. */
     var snapshot by mutableStateOf<android.graphics.Bitmap?>(null)
     internal var window: java.lang.ref.WeakReference<android.view.Window>? = null
+    /** Áreas (pílulas, coordenadas da raiz) que ficam fora da foto: o controle tocado anima sozinho, sem fade. */
+    var holes: List<androidx.compose.ui.geometry.Rect> = emptyList()
 
     /**
      * Troca de tema sem cada componente mudar de cor no seu próprio ritmo (botões, switches e cards
@@ -44,7 +48,8 @@ object ThemeState {
      * troca inteiro por baixo e a imagem some em fade. Tudo muda junto.
      * A foto é do que está na tela (PixelCopy); sem ela, troca direto.
      */
-    fun change(apply: () -> Unit) {
+    fun change(keep: List<androidx.compose.ui.geometry.Rect> = emptyList(), apply: () -> Unit) {
+        holes = keep
         val w = window?.get()
         val v = w?.decorView
         if (w == null || v == null || v.width <= 0 || v.height <= 0 || android.os.Build.VERSION.SDK_INT < 26) { apply(); return }
@@ -104,7 +109,17 @@ class MainActivity : ComponentActivity() {
                             alpha.animateTo(0f, tween(300, easing = LinearOutSlowInEasing))
                             if (ThemeState.snapshot === shot) ThemeState.snapshot = null   // o GC libera o bitmap
                         }
+                        val holes = remember(shot) { ThemeState.holes }
                         Image(shot.asImageBitmap(), null, Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value }
+                            .drawWithContent {
+                                if (holes.isEmpty()) drawContent()
+                                else {
+                                    val path = androidx.compose.ui.graphics.Path().apply {
+                                        holes.forEach { addRoundRect(androidx.compose.ui.geometry.RoundRect(it, androidx.compose.ui.geometry.CornerRadius(it.height / 2))) }
+                                    }
+                                    clipPath(path, androidx.compose.ui.graphics.ClipOp.Difference) { this@drawWithContent.drawContent() }
+                                }
+                            }
                             .pointerInput(Unit) {}, contentScale = ContentScale.FillBounds)
                     }
                 }
