@@ -40,7 +40,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -214,8 +213,8 @@ fun ExpressiveSwitch(checked: Boolean, src: MutableInteractionSource, modifier: 
 fun SwitchRow(text: String, checked: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val src = remember { MutableInteractionSource() }
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .toggleable(checked, src, ripple(), enabled, Role.Switch, onChange)
+        modifier.fillMaxWidth()
+            .toggleable(checked, src, null, enabled, Role.Switch, onChange)   // sem destaque na linha
             .padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

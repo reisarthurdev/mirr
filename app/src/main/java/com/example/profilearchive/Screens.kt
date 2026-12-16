@@ -779,8 +779,6 @@ private fun Section(title: String?, content: @Composable ColumnScope.() -> Unit)
 private val SETTINGS_BTN_H = 52.dp
 private val BigButton = Modifier.fillMaxWidth().height(SETTINGS_BTN_H)
 
-/** Tempo para a animação do botão/interruptor aparecer antes do fade de troca de tema cobrir a tela. */
-private const val THEME_DELAY = 280L
 
 @Composable
 fun SettingsScreen(nav: NavController) {
@@ -824,7 +822,7 @@ fun SettingsScreen(nav: NavController) {
         ) {
             Section("Aparência") {
                 val labels = listOf("Sistema", "Claro", "Escuro")
-                // estado visual separado: o botão/interruptor anima primeiro e o tema troca logo depois
+                // estado visual separado: o botão/interruptor anima por baixo do fade da troca de tema
                 var mode by remember { mutableIntStateOf(ThemeState.mode) }
                 var dynamic by remember { mutableStateOf(ThemeState.dynamic) }
                 ButtonGroup(Modifier.fillMaxWidth(), labels.size, SETTINGS_BTN_H) {
@@ -832,14 +830,14 @@ fun SettingsScreen(nav: NavController) {
                         GroupButton({
                             if (mode != i) {
                                 mode = i; prefs.themeMode = i
-                                scope.launch { delay(THEME_DELAY); ThemeState.change { ThemeState.mode = i } }
+                                ThemeState.change { ThemeState.mode = i }
                             }
                         }, i, BtnStyle.Tonal, selected = mode == i) { Text(l) }
                     }
                 }
-                if (Build.VERSION.SDK_INT >= 31) SwitchRow("Cores dinâmicas (Material You)", dynamic) { v ->
+                if (Build.VERSION.SDK_INT >= 31) SwitchRow("Cores dinâmicas", dynamic) { v ->
                     dynamic = v; prefs.dynamic = v
-                    scope.launch { delay(THEME_DELAY); ThemeState.change { ThemeState.dynamic = v } }
+                    ThemeState.change { ThemeState.dynamic = v }
                 }
             }
 
