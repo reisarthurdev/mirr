@@ -205,21 +205,21 @@ fun SlidingSelector(
     ) {
         val segW = (maxWidth - gap * (n - 1)) / n
         val sources = remember(n) { List(n) { MutableInteractionSource() } }
-        // fundo: segmentos encostados (cantos internos pequenos; o apertado afina os cantos)
+        // fundo: segmentos encostados (cantos internos pequenos)
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
             for (i in 0 until n) {
-                val pressed by sources[i].pressedAtLeast()
-                val inner by animateDpAsState(if (pressed) 4.dp else 8.dp, bouncy(), label = "in")
-                val outer by animateDpAsState(if (pressed) 12.dp else full, bouncy(), label = "out")
                 Box(Modifier.weight(1f).fillMaxHeight()
-                    .background(c.secondaryContainer, corners(if (i == 0) outer else inner, if (i == n - 1) outer else inner)))
+                    .background(c.secondaryContainer, corners(if (i == 0) full else 8.dp, if (i == n - 1) full else 8.dp)))
             }
         }
-        // pílula deslizante; estica um pouco no meio do caminho
-        val travel = kotlin.math.abs(pos - pos.roundToIntSafe())
-        Box(Modifier.offset(x = (segW + gap) * pos).width(segW).fillMaxHeight()
-            .graphicsLayer { scaleX = 1f + travel * .25f }
-            .background(c.primary, CircleShape))
+        // pílula deslizante com a MESMA forma do segmento embaixo (canto de fora redondo, de dentro 8 dp):
+        // pílula redonda em cima de segmento quadradinho deixava as pontas do fundo aparecendo.
+        // posição presa entre a primeira e a última opção: o quique da mola não sai da caixa.
+        val at = pos.coerceIn(0f, (n - 1).toFloat())
+        val startR = lerpDp(full, 8.dp, at.coerceIn(0f, 1f))
+        val endR = lerpDp(8.dp, full, (at - (n - 2)).coerceIn(0f, 1f))
+        Box(Modifier.offset(x = (segW + gap) * at).width(segW).fillMaxHeight()
+            .background(c.primary, corners(startR, endR)))
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
             labels.forEachIndexed { i, l ->
                 val k = (1f - kotlin.math.abs(pos - i)).coerceIn(0f, 1f)
@@ -232,7 +232,7 @@ fun SlidingSelector(
     }
 }
 
-private fun Float.roundToIntSafe(): Float = kotlin.math.round(this)
+private fun lerpDp(a: Dp, b: Dp, t: Float): Dp = a + (b - a) * t
 
 /**
  * Interruptor Expressive: o botão desliza com mola (passa um pouco e volta), a cor acompanha o
